@@ -1,6 +1,6 @@
 (function(root,factory){if(typeof module==='object')module.exports=factory();else root.TeamOps=factory()})(globalThis,()=>{
 'use strict';
-const TYPES=['專案','維修','臨時支援','日常工作'],STATUS=['待確認','待安排','進行中','等待回覆','待驗收','已完成','已暫停'],TASK_STATUS=['待處理','進行中','等待回覆','已完成','已取消'];
+const TYPES=['專案','維修','臨時支援','日常工作'],STATUS=['待確認','待安排','進行中','定期維護中','等待回覆','待驗收','已完成','已暫停'],TASK_STATUS=['待處理','進行中','等待回覆','已完成','已取消'];
 const TABLES=['projects','members','tasks','notes','clients','logs'];
 const RULES=[{id:'stale',label:'案件久未更新',days:7,enabled:true},{id:'waiting',label:'等待回覆過久',days:3,enabled:true},{id:'due',label:'追蹤日期已到',days:0,enabled:true},{id:'unassigned',label:'案件未指定負責人',days:0,enabled:true},{id:'next',label:'進行中案件沒有下一步',days:0,enabled:true}];
 const uuid=()=>globalThis.crypto.randomUUID(),now=()=>new Date().toISOString(),clone=x=>JSON.parse(JSON.stringify(x)),date=(d=new Date())=>d.toLocaleDateString('sv-SE',{timeZone:'Asia/Taipei'}),addDays=(s,n)=>{const d=new Date(s.slice(0,10)+'T12:00:00+08:00');d.setUTCDate(d.getUTCDate()+n);return date(d)},alive=x=>!x.deletedAt,active=x=>alive(x)&&!x.archived&&!['已完成','已暫停'].includes(x.status);
