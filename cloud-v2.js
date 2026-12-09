@@ -12,6 +12,11 @@ async function login(email,password){const s=await request('/auth/v1/token?grant
 async function verify(){if(!session)return false;const me=await request('/auth/v1/user');if(!me?.id)throw Error('請重新登入');owner=me.id;return true}
 async function load(){const result=await request('/rest/v1/rpc/teamops_v2_read','POST',{});revision=result.revision;message='雲端已載入 · 版本 '+revision;return TeamOps.validate(result.snapshot)}
 async function push(snapshot){if(snapshot.legacyArchive?.settings||snapshot.legacyArchive?.reminders||snapshot.settings?.googleClientId||snapshot.settings?.googleMappings)throw Error('新版不會上傳 Google 日曆連線設定，請先使用工作資料匯入。');if((snapshot.events?.length||0)>0||(snapshot.legacyArchive?.events?.length||0)>0)throw Error('新版不會上傳日曆行程，請先使用僅含工作資料的匯入。');if(revision===null)throw Error('上傳前請先載入雲端，確認現有版本並備份。');message='正在儲存到雲端…';const result=await request('/rest/v1/rpc/teamops_v2_save','POST',{expected_revision:revision,snapshot:TeamOps.validate(snapshot)});revision=result.revision;message='雲端已儲存 ✓ · '+new Date().toLocaleTimeString('zh-TW');return result}
+async function payroll(action,payload,token){
+ if(!production||!session)throw Error('請先登入正式工作台');
+ try{return await request('/rest/v1/rpc/teamops_payroll_v1','POST',{action,payload,unlock_token:token})}
+ catch{throw Error('暫時無法完成薪資請求。請確認登入狀態後重試。')}
+}
 async function logout(){try{if(session)await request('/auth/v1/logout','POST',{})}finally{session=null;revision=null;owner=null;sessionStorage.removeItem(SESSION);message=production?'尚未登入 · 私人雲端':'本機隔離 · 已登出'}}
 try{if(!production){const c=JSON.parse(sessionStorage.getItem('teamops_test_config'));if(c)config=validate(c.url,c.key)}const s=JSON.parse(sessionStorage.getItem(SESSION));if(s&&config){session=s;owner=s.user?.id;message='已登入 · 正在連接雲端'}}catch{session=null;if(!production)config=null}
-return {production,configure,login,verify,load,push,logout,status:()=>message,owner:()=>owner,revision:()=>revision,hasSession:()=>!!session};})();
+return {production,configure,payroll,login,verify,load,push,logout,status:()=>message,owner:()=>owner,revision:()=>revision,hasSession:()=>!!session};})();

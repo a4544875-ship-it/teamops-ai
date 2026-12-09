@@ -43,3 +43,9 @@ body.locked>.app{display:none}#authGate[hidden]{display:none}#authGate{width:min
 /* Simple case notes and actionable dashboard cards. */
 button.stat{text-align:left;font-weight:400;width:100%;cursor:pointer;transition:box-shadow .15s,border-color .15s}button.stat:hover{border-color:var(--accent);box-shadow:0 5px 18px #4d786320}button.stat:focus-visible{outline:3px solid #91bba0;outline-offset:3px}
 #pDescription{min-height:260px;resize:vertical;overflow-y:hidden;line-height:1.8}
+
+#payrollDialog{width:min(960px,calc(100% - 2rem));max-height:calc(100% - 2rem);overflow:auto}
+#payrollBody{padding:0 1.2rem 1rem}
+#payrollBody form label{display:grid;gap:.3rem;margin:.55rem 0}
+#payrollBody th,#payrollBody td{padding:.65rem;text-align:left;vertical-align:top;overflow-wrap:anywhere}
+#payrollBody h3{margin:.4rem 0}
