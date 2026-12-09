@@ -16,7 +16,8 @@ test('payroll dialog gates the ledger, filters history and removes data when clo
     if (action === 'read') return {revision:0,data:{people:[{id:'p',name:'Ted',active:true,entries:[
       {id:'e1',date:'2024-01-01',amount:50000,reason:'<script>private-note</script>'},
       {id:'e2',date:'2025-01-01',amount:53000},
-      {id:'e3',date:'2099-01-01',amount:60000}
+      {id:'e3',date:'2099-01-01',amount:250.50,unit:'hourly'},
+      {id:'e4',date:'2099-02-01',amount:275.55,unit:'hourly'}
     ]}]}};
     return {};
   };
@@ -29,6 +30,13 @@ test('payroll dialog gates the ledger, filters history and removes data when clo
   assert.equal(ops.find(x => x.action === 'read').token,'test-token');
   assert.match(body.querySelector('strong').textContent,/53,000/);
   assert.match(body.textContent,/\+6\.00%/);
+  assert.match(body.textContent,/250\.5／小時/);
+  assert.match(body.textContent,/計薪方式變更/);
+  assert.match(body.textContent,/\+10\.00%/);
+  const unit = body.querySelector('[name="unit"]');
+  unit.value = 'hourly';
+  unit.dispatchEvent(new window.Event('change',{bubbles:true}));
+  assert.equal(body.querySelector('[name="amount"]').step,'0.01');
   assert.equal(body.querySelector('script'),null);
   const year = body.querySelector('[data-payroll-select="year"]');
   year.value = '2025';

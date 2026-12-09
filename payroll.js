@@ -17,6 +17,10 @@ globalThis.TeamOpsPayroll = (() => {
     ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'})[char]);
   const date = () => new Intl.DateTimeFormat('sv-SE', {timeZone:'Asia/Taipei'}).format(new Date());
   const money = value => value == null ? '—' : 'NT$ ' + new Intl.NumberFormat('zh-TW').format(value);
+  const payUnit = entry => entry?.unit === 'hourly' ? 'hourly' : 'monthly';
+  const unitLabel = unit => unit === 'hourly' ? '時薪' : '月薪';
+  const rate = entry => entry ? money(entry.amount) + (payUnit(entry) === 'hourly' ? '／小時' : '／月') : '—';
+  const difference = (before, after) => (Math.round(after * 100) - Math.round(before * 100)) / 100;
   const ordered = entries => [...entries].sort((a,b) => a.date.localeCompare(b.date));
   const changes = (before, after) => before == null ? '—' :
     (after > before ? '+' : '') + ((after-before)*100/before).toFixed(2) + '%';
@@ -91,6 +95,7 @@ globalThis.TeamOpsPayroll = (() => {
     const current = entries.filter(e => e.date <= date()).at(-1);
     const years = [...new Set(entries.map(e => e.date.slice(0,4)))].reverse();
     const entry = entries.find(e => e.id === editing);
+    const unit = payUnit(entry || current || entries.at(-1));
     show(`<div class="row">
       <label>薪資人員<select data-payroll-select="person">${people.map(p =>
         `<option value="${escape(p.id)}" ${p.id === selected ? 'selected' : ''}>${escape(p.name)}${p.active ? '' : '（停用）'}</option>`).join('')}</select></label>
@@ -100,12 +105,13 @@ globalThis.TeamOpsPayroll = (() => {
     <details class="section-space"><summary>新增薪資人員</summary>
       <form data-payroll-form="add_person"><label>姓名<input name="name" maxlength="100" required></label><button>新增</button></form>
     </details>
-    ${person ? `<section class="section-space"><div class="row"><h3>${escape(person.name)} · 目前固定月薪</h3>
-      <strong>${money(current?.amount)}</strong><button type="button" data-payroll-action="active">${person.active ? '停用' : '重新啟用'}</button></div>
-      ${person.active ? `<details class="section-space" ${entry ? 'open' : ''}><summary>${entry ? '更正歷史紀錄' : '新增固定月薪紀錄'}</summary>
+    ${person ? `<section class="section-space"><div class="row"><h3>${escape(person.name)} · ${current ? '目前' + unitLabel(payUnit(current)) : '目前薪資'}</h3>
+      <strong>${rate(current)}</strong><button type="button" data-payroll-action="active">${person.active ? '停用' : '重新啟用'}</button></div>
+      ${person.active ? `<details class="section-space" ${entry ? 'open' : ''}><summary>${entry ? '更正歷史紀錄' : '新增薪資紀錄'}</summary>
       <form data-payroll-form="save_entry" autocomplete="off"><div class="row">
         <label>生效日<input type="date" name="date" value="${escape(entry?.date || date())}" required></label>
-        <label>固定月薪（NT$）<input type="number" name="amount" min="1" max="999999999" step="1" value="${escape(entry?.amount)}" required></label>
+        <label>計薪方式<select name="unit"><option value="monthly" ${unit === 'monthly' ? 'selected' : ''}>月薪</option><option value="hourly" ${unit === 'hourly' ? 'selected' : ''}>時薪</option></select></label>
+        <label>金額（NT$）<input type="number" name="amount" min="${unit === 'hourly' ? '0.01' : '1'}" max="999999999" step="${unit === 'hourly' ? '0.01' : '1'}" value="${escape(entry?.amount)}" required></label>
       </div><p class="help" data-payroll-estimate></p>
       <label>原因<input name="reason" maxlength="200" value="${escape(entry?.reason)}"></label>
       <label>備註<textarea name="note" maxlength="2000">${escape(entry?.note)}</textarea></label>
@@ -116,9 +122,9 @@ globalThis.TeamOpsPayroll = (() => {
         ${years.map(y => `<option ${y === year ? 'selected' : ''}>${escape(y)}</option>`).join('')}</select></label></div>
       <div class="table-scroll section-space"><table><thead><tr><th>生效日</th><th>調整前</th><th>調整後</th><th>變動</th><th>原因與備註</th><th></th></tr></thead><tbody>
       ${entries.map((e,i) => {
-        const before = entries[i-1]?.amount;
+        const before = entries[i-1];
         return (!year || e.date.startsWith(year)) ? `<tr><td>${escape(e.date)}${e.date > date() ? '（未生效）' : ''}</td>
-          <td>${money(before)}</td><td>${money(e.amount)}</td><td>${before == null ? '起始月薪' : money(e.amount-before)+' · '+changes(before,e.amount)}</td>
+          <td>${rate(before)}</td><td>${rate(e)}</td><td>${!before ? '起始' + unitLabel(payUnit(e)) : payUnit(before) !== payUnit(e) ? '計薪方式變更' : money(difference(before.amount,e.amount))+' · '+changes(before.amount,e.amount)}</td>
           <td>${escape(e.reason)}<br>${escape(e.note)}</td><td>${person.active ?
           `<button type="button" data-payroll-action="edit" data-entry="${escape(e.id)}">更正</button>` : ''}</td></tr>` : '';
       }).reverse().join('') || '<tr><td colspan="6">此年度尚無薪資紀錄。</td></tr>'}
@@ -131,10 +137,14 @@ globalThis.TeamOpsPayroll = (() => {
     const values = new FormData(form);
     const entryDate = values.get('date'), amount = Number(values.get('amount'));
     const entries = snapshot.data.people.find(p => p.id === selected).entries;
-    const before = ordered(entries).filter(e => e.id !== editing && e.date < entryDate).at(-1)?.amount;
+    const before = ordered(entries).filter(e => e.id !== editing && e.date < entryDate).at(-1);
+    const unit = values.get('unit');
+    form.elements.amount.step = unit === 'hourly' ? '0.01' : '1';
+    form.elements.amount.min = form.elements.amount.step;
+    const delta = before ? difference(before.amount,amount) : 0;
     form.querySelector('[data-payroll-estimate]').textContent = entryDate && amount > 0
-      ? before == null ? '這筆生效日前沒有薪資紀錄。' :
-        `月薪差額 ${money(amount-before)}（${changes(before,amount)}） · 12 個月年化差額 ${money((amount-before)*12)}`
+      ? !before ? '這筆生效日前沒有薪資紀錄。' : payUnit(before) !== unit ? '計薪方式變更，不計算變動百分比。' :
+        `${unitLabel(unit)}差額 ${money(delta)}（${changes(before.amount,amount)}）${unit === 'monthly' ? ' · 12 個月年化差額 ' + money(delta*12) : ''}`
       : '';
   }
   async function perform(fn) {
@@ -219,6 +229,7 @@ globalThis.TeamOpsPayroll = (() => {
     }
   });
   body.addEventListener('change', event => {
+    if (event.target.name === 'unit') estimate();
     if (event.target.dataset.payrollSelect === 'person') {
       selected = event.target.value; year = ''; editing = null; render();
     }

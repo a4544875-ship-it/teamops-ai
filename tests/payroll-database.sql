@@ -49,8 +49,15 @@ begin
   if got->>'revision' is distinct from '1' then raise exception 'save'; end if;
   if public.teamops_payroll_v1('save_entry',jsonb_build_object('person',person,'revision',1,'date','2026-01-01','amount',52000),ticket)->>'error'
     is distinct from 'duplicate' then raise exception 'same-day duplicate'; end if;
-  if public.teamops_payroll_v1('save_entry',jsonb_build_object('person',person,'entry',record_id,'revision',1,'date','2026-01-01','amount',52000),ticket)->>'revision'
+  if public.teamops_payroll_v1('save_entry',jsonb_build_object('person',person,'revision',1,'date','2026-02-01','amount','220.50','unit','monthly'),ticket)->>'error'
+    is distinct from 'input' then raise exception 'fractional monthly'; end if;
+  if public.teamops_payroll_v1('save_entry',jsonb_build_object('person',person,'revision',1,'date','2026-02-01','amount','220.50','unit','weekly'),ticket)->>'error'
+    is distinct from 'input' then raise exception 'unknown pay unit'; end if;
+  if public.teamops_payroll_v1('save_entry',jsonb_build_object('person',person,'entry',record_id,'revision',1,'date','2026-01-01','amount','220.50','unit','hourly'),ticket)->>'revision'
     is distinct from '2' then raise exception 'correction'; end if;
+  got := public.teamops_payroll_v1('read','{}',ticket);
+  if got #>> '{data,people,0,entries,0,unit}' is distinct from 'hourly'
+    or (got #>> '{data,people,0,entries,0,amount}')::numeric is distinct from 220.50 then raise exception 'hourly persistence'; end if;
   if public.teamops_payroll_v1('add_person','{"revision":1,"name":"test"}',ticket)->>'error'
     is distinct from 'conflict' then raise exception 'stale revision'; end if;
   if public.teamops_payroll_v1('set_active',jsonb_build_object('person',person,'revision',2,'active',false),ticket)->>'revision'
